@@ -98,15 +98,53 @@ function nodeByPath(root, path) {
     return node;
 }
 
+function pathTitle(root, path) {
+    const titles = [];
+    let graph = root;
+    for (const part of String(path).split(":")) {
+        const node = graph?.getNodeById(Number(part)) ?? graph?.getNodeById(part);
+        if (!node) break;
+        titles.push(node.title || node.type);
+        graph = node.subgraph;
+    }
+    return titles.join(" / ");
+}
+
+// The frontend marks subgraph nodes virtual because they vanish from the queued prompt, but their
+// widgets still reach the nodes inside, so they stay usable.
 const isSubgraph = (n) => Boolean(n.subgraph) || n.isSubgraphNode?.() === true;
-const usable = (n) => !n.isVirtualNode && n.mode !== MODE_MUTED && n.mode !== MODE_BYPASS;
+const usable = (n) => (isSubgraph(n) || !n.isVirtualNode) && n.mode !== MODE_MUTED && n.mode !== MODE_BYPASS;
+
+// A subgraph node's widget is not in the queued prompt; its value is written into every inner input
+// wired to the matching subgraph input, through nested subgraphs too. Those inputs are what a cell overrides.
+function subgraphTargets(n, slot, prefix) {
+    const sg = n.subgraph;
+    const out = [];
+    for (const id of sg?.inputs?.[slot]?.linkIds ?? []) {
+        const link = getLink(sg, id);
+        const target = link && sg.getNodeById(link.target_id);
+        const input = target?.inputs?.[link.target_slot];
+        if (!target || !input || !usable(target)) continue;
+        const path = `${prefix}:${target.id}`;
+        if (isSubgraph(target)) out.push(...subgraphTargets(target, link.target_slot, path));
+        else if (input.widget) {
+            out.push({ node: path, input: input.widget.name ?? input.name, class: target.comfyClass ?? target.type });
+        }
+    }
+    return out;
+}
+
+function widgetTargets(n, name, path) {
+    const slot = (n.inputs ?? []).findIndex((i) => (i.widget?.name ?? i.name) === name);
+    return slot < 0 ? [] : subgraphTargets(n, slot, path);
+}
 
 function innerNodes(n, prefix, out) {
     for (const inner of n.subgraph?.nodes ?? n.subgraph?._nodes ?? []) {
         if (!usable(inner)) continue;
         const path = `${prefix}:${inner.id}`;
+        out.set(path, { path, node: inner });
         if (isSubgraph(inner)) innerNodes(inner, path, out);
-        else out.set(path, { path, node: inner });
     }
 }
 
@@ -125,8 +163,8 @@ function upstreamNodes(plot) {
         if (!n) continue;
         // Every node inside an upstream subgraph is listed, whether or not it feeds the image.
         if (usable(n)) {
+            out.set(String(n.id), { path: String(n.id), node: n });
             if (isSubgraph(n)) innerNodes(n, String(n.id), out);
-            else out.set(String(n.id), { path: String(n.id), node: n });
         }
         for (const i of n.inputs ?? []) if (i.link != null) queue.push(getLink(graph, i.link)?.origin_id);
     }
@@ -162,7 +200,7 @@ function subFields(name, value, out, depth = 0) {
     for (const [k, v] of entries) subFields(`${name}.${k}`, v, out, depth + 1);
 }
 
-function fieldWidgets(n) {
+function fieldWidgets(n, path) {
     // A widget driven by a legacy Primitive node gets the Primitive's value inlined into the prompt,
     // so it can still be overridden; any other link means the value comes from a real node.
     const linked = new Set((n.inputs ?? []).filter((i) => {
@@ -174,6 +212,10 @@ function fieldWidgets(n) {
     for (const w of n.widgets ?? []) {
         if (!w.name || w.value === undefined || linked.has(w.name) || w.type === "button"
             || w.name === "control_after_generate" || w.serialize === false) continue;
+        if (isSubgraph(n)) {
+            if (widgetTargets(n, w.name, path).length) out.push(w);
+            continue;
+        }
         if (w.value !== null && typeof w.value === "object") {
             const parts = [];
             subFields(w.name, w.value, parts);
@@ -187,13 +229,13 @@ function fieldWidgets(n) {
 
 function widgetInfo(graph, field) {
     const n = nodeByPath(graph, field.node);
-    const w = n && fieldWidgets(n).find((x) => x.name === field.input);
+    const w = n && fieldWidgets(n, String(field.node)).find((x) => x.name === field.input);
     if (!w) return { kind: "text", missing: true, title: `#${field.node}`, options: [] };
     let options = w.options?.values;
     if (typeof options === "function") options = options();
     const kind = w.type === "combo" ? "combo" : w.type === "number" || w.type === "slider" ? "number"
         : w.type === "toggle" || typeof w.value === "boolean" ? "boolean" : "text";
-    return { kind, options: Array.isArray(options) ? options : [], current: w.value, title: n.title || n.type,
+    return { kind, options: Array.isArray(options) ? options : [], current: w.value, title: pathTitle(graph, field.node),
         integer: w.options?.precision === 0 || (w.options?.round === 1) };
 }
 
@@ -393,6 +435,7 @@ function openEditor(plot, configWidget, onSave) {
     };
     const save = () => {
         if (loadError && !confirm("The stored grid config could not be read. Replace it with this grid?")) return;
+        for (const f of [...cfg.x.fields, ...cfg.y.fields]) delete f.targets;
         configWidget.value = JSON.stringify(cfg);
         configWidget.callback?.(configWidget.value);
         onSave(cfg);
@@ -545,12 +588,12 @@ function openEditor(plot, configWidget, onSave) {
 
         // fields
         const nodeSel = h("select", {}, h("option", { value: "" }, "node…"),
-            candidates.map((c) => h("option", { value: c.path }, `${c.node.title || c.node.type} #${c.path}`)));
+            candidates.map((c) => h("option", { value: c.path }, `${pathTitle(graph, c.path)} #${c.path}`)));
         const inputSel = h("select", {}, h("option", { value: "" }, "field…"));
         nodeSel.onchange = () => {
             const n = nodeByPath(graph, nodeSel.value);
             inputSel.replaceChildren(h("option", { value: "" }, "field…"),
-                ...(n ? fieldWidgets(n).map((w) => h("option", { value: w.name }, w.name)) : []));
+                ...(n ? fieldWidgets(n, nodeSel.value).map((w) => h("option", { value: w.name }, w.name)) : []));
         };
         const addField = h("button", { onclick: () => {
             if (!nodeSel.value || !inputSel.value) return;
@@ -846,8 +889,42 @@ for (const ev of ["execution_error", "execution_interrupted"]) {
     });
 }
 
+// A subgraph node's widget is not in the queued prompt, so each field on one is given the inner
+// inputs it feeds as "targets". Doing it here, not when the grid is saved, keeps them current
+// when a subgraph is rewired after the grid was made.
+function addSubgraphTargets(output) {
+    for (const [id, pn] of Object.entries(output ?? {})) {
+        if (pn?.class_type !== "GraphGrid" || typeof pn.inputs?.config !== "string") continue;
+        const plot = nodeByPath(app.graph, id);
+        if (!plot) continue;
+        const graph = plot.graph ?? app.graph;
+        let cfg;
+        try { cfg = JSON.parse(pn.inputs.config); } catch { continue; }
+        for (const sec of [cfg?.x, cfg?.y]) {
+            for (const f of Array.isArray(sec?.fields) ? sec.fields : []) {
+                const n = f && nodeByPath(graph, f.node);
+                if (n && isSubgraph(n)) f.targets = widgetTargets(n, f.input, String(f.node));
+                else if (f) delete f.targets;
+            }
+        }
+        pn.inputs.config = JSON.stringify(cfg);
+    }
+}
+
 app.registerExtension({
     name: "graphgrid.editor",
+    setup() {
+        const graphToPrompt = app.graphToPrompt;
+        app.graphToPrompt = async function (...args) {
+            const result = await graphToPrompt.apply(this, args);
+            try {
+                addSubgraphTargets(result?.output);
+            } catch (e) {
+                console.warn("Graph Grid: could not resolve subgraph fields", e);
+            }
+            return result;
+        };
+    },
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData.name !== "GraphGrid") return;
         const onNodeCreated = nodeType.prototype.onNodeCreated;
