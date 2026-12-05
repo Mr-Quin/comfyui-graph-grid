@@ -1,0 +1,415 @@
+[
+ {
+  "template": "{auto}",
+  "values": {
+   "lora": "loras\\style\\ink_v2.safetensors"
+  },
+  "fields": [
+   {
+    "alias": "lora"
+   }
+  ],
+  "index": 1,
+  "expect": "ink_v2"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "lora": "loras/style/ink_v2.safetensors",
+   "strength": "0.80"
+  },
+  "fields": [
+   {
+    "alias": "lora"
+   },
+   {
+    "alias": "strength"
+   }
+  ],
+  "index": 1,
+  "expect": "ink_v2 0.8"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "prompt": "\"\""
+  },
+  "fields": [
+   {
+    "alias": "prompt"
+   }
+  ],
+  "index": 1,
+  "expect": "(empty)"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "prompt": "watercolor, {v}"
+  },
+  "fields": [
+   {
+    "alias": "prompt"
+   }
+  ],
+  "index": 1,
+  "expect": "watercolor"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "prompt": "a very long prompt that keeps going well past thirty characters"
+  },
+  "fields": [
+   {
+    "alias": "prompt"
+   }
+  ],
+  "index": 1,
+  "expect": "a very long prompt that kee..."
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "cfg": "007"
+  },
+  "fields": [
+   {
+    "alias": "cfg"
+   }
+  ],
+  "index": 1,
+  "expect": "7"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "cfg": "1e3"
+  },
+  "fields": [
+   {
+    "alias": "cfg"
+   }
+  ],
+  "index": 1,
+  "expect": "1000"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "cfg": "-0.5"
+  },
+  "fields": [
+   {
+    "alias": "cfg"
+   }
+  ],
+  "index": 1,
+  "expect": "-0.5"
+ },
+ {
+  "template": "{auto}",
+  "values": {
+   "a": "1",
+   "b": ""
+  },
+  "fields": [
+   {
+    "alias": "a"
+   },
+   {
+    "alias": "b"
+   }
+  ],
+  "index": 1,
+  "expect": "1"
+ },
+ {
+  "template": "{index}",
+  "values": {},
+  "fields": [],
+  "index": 7,
+  "expect": "7"
+ },
+ {
+  "template": "#{index} {lora:name}",
+  "values": {
+   "lora": "a/b/c.gguf"
+  },
+  "fields": [
+   {
+    "alias": "lora"
+   }
+  ],
+  "index": 3,
+  "expect": "#3 c"
+ },
+ {
+  "template": "{s:.2f}",
+  "values": {
+   "s": "2.675"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "2.67"
+ },
+ {
+  "template": "{s:.2f}",
+  "values": {
+   "s": "1.005"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "1.00"
+ },
+ {
+  "template": "{s:.0f}",
+  "values": {
+   "s": "0.5"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "1"
+ },
+ {
+  "template": "{s:.0f}",
+  "values": {
+   "s": "-2.5"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "-3"
+ },
+ {
+  "template": "{s:.3f}",
+  "values": {
+   "s": "1e21"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "1e+21"
+ },
+ {
+  "template": "{s:g}",
+  "values": {
+   "s": "1.50"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "1.5"
+ },
+ {
+  "template": "{s:g}",
+  "values": {
+   "s": "0.000001"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "0.000001"
+ },
+ {
+  "template": "{s:g}",
+  "values": {
+   "s": "0.0000001"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "1e-7"
+ },
+ {
+  "template": "{s:g}",
+  "values": {
+   "s": "123456789012345678901234"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "123456789012345678901234"
+ },
+ {
+  "template": "{s:%}",
+  "values": {
+   "s": "0.755"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "76%"
+ },
+ {
+  "template": "{s:%}",
+  "values": {
+   "s": "1"
+  },
+  "fields": [
+   {
+    "alias": "s"
+   }
+  ],
+  "index": 1,
+  "expect": "100%"
+ },
+ {
+  "template": "{p:.5}",
+  "values": {
+   "p": "masterpiece, best quality"
+  },
+  "fields": [
+   {
+    "alias": "p"
+   }
+  ],
+  "index": 1,
+  "expect": "maste"
+ },
+ {
+  "template": "{p:.3}",
+  "values": {
+   "p": "日本語テキスト"
+  },
+  "fields": [
+   {
+    "alias": "p"
+   }
+  ],
+  "index": 1,
+  "expect": "日本語"
+ },
+ {
+  "template": "{p:.5}",
+  "values": {
+   "p": "12345678"
+  },
+  "fields": [
+   {
+    "alias": "p"
+   }
+  ],
+  "index": 1,
+  "expect": "12345678"
+ },
+ {
+  "template": "{missing} {a}",
+  "values": {
+   "a": "x"
+  },
+  "fields": [
+   {
+    "alias": "a"
+   }
+  ],
+  "index": 1,
+  "expect": "x"
+ },
+ {
+  "template": "  {a}   {b}  ",
+  "values": {
+   "a": "x",
+   "b": "y"
+  },
+  "fields": [
+   {
+    "alias": "a"
+   },
+   {
+    "alias": "b"
+   }
+  ],
+  "index": 1,
+  "expect": "x y"
+ },
+ {
+  "template": "{ a }",
+  "values": {
+   "a": "spaced"
+  },
+  "fields": [
+   {
+    "alias": "a"
+   }
+  ],
+  "index": 1,
+  "expect": "spaced"
+ },
+ {
+  "template": "{a:unknown}",
+  "values": {
+   "a": "raw"
+  },
+  "fields": [
+   {
+    "alias": "a"
+   }
+  ],
+  "index": 1,
+  "expect": "raw"
+ },
+ {
+  "template": "",
+  "values": {
+   "a": "fallback"
+  },
+  "fields": [
+   {
+    "alias": "a"
+   }
+  ],
+  "index": 1,
+  "expect": "fallback"
+ },
+ {
+  "template": "{a} and {b:name}",
+  "values": {
+   "a": "true",
+   "b": "C:\\models\\x.safetensors"
+  },
+  "fields": [
+   {
+    "alias": "a"
+   },
+   {
+    "alias": "b"
+   }
+  ],
+  "index": 2,
+  "expect": "true and x"
+ }
+]
