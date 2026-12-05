@@ -70,6 +70,10 @@ Any widget on any node works, including custom nodes. Some widgets hold an objec
 | LoRA Manager Lora Loader | `loras.0.strength`, `loras.0.active` (the node ignores its visible `text` box, so vary `loras`) |
 | Easy-Use LoRA Stack | `lora_1_name`, `lora_1_strength` |
 
+### Subgraphs
+
+A subgraph node is listed with the widgets it shows on the canvas, and the nodes inside it are listed under its title (`Loader / Load Diffusion Model`). Saving the grid records which inner inputs each subgraph widget feeds, so after rewiring a subgraph's inputs, open **Edit grid…** and save again.
+
 ### Labels
 
 Each axis has a label template, and each entry can override it.

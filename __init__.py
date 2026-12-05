@@ -242,6 +242,11 @@ def _check_config(cfg):
                 raise ValueError(f"Graph Grid: every field in config.{key} needs node, input and alias")
             if f["alias"] in aliases:
                 raise ValueError(f"Graph Grid: alias '{f['alias']}' is used twice in config.{key}")
+            targets = f.get("targets")
+            if targets is not None and not (isinstance(targets, list) and all(
+                    isinstance(t, dict) and all(isinstance(t.get(k), (str, int)) for k in ("node", "input"))
+                    for t in targets)):
+                raise ValueError(f"Graph Grid: field '{f['alias']}' in config.{key} has malformed targets")
             aliases.add(f["alias"])
         for e in entries:
             if not isinstance(e, dict) or not isinstance(e.get("values", {}) or {}, dict):
@@ -297,7 +302,8 @@ class GraphGrid:
         # depends on outside state (a file it loads, say), only re-planning lets the clones notice.
         try:
             cfg = json.loads(config or EMPTY_CONFIG)
-            classes = {f.get("class") for key in ("x", "y") for f in (cfg.get(key) or {}).get("fields", [])}
+            fields = [f for key in ("x", "y") for f in (cfg.get(key) or {}).get("fields", [])]
+            classes = {f.get("class") for f in fields} | {t.get("class") for f in fields for t in f.get("targets") or []}
         except (ValueError, AttributeError, TypeError):
             return config
         return float("nan") if any(c and _class_has_fingerprint(c) for c in classes) else config
@@ -357,30 +363,38 @@ class GraphGrid:
                 return [("", [])]
             targets = {}
             for f in fields:
-                nid = resolve(f["node"])
-                if nid is None:
-                    raise ValueError(f"Graph Grid: field '{f['alias']}' targets node #{f['node']}, which is not upstream "
-                                     "of the image in the queued prompt (deleted, bypassed, muted or disconnected?)")
-                name = str(f["input"])
-                base, path = _split_path(name)
-                current = upstream[nid]["inputs"].get(base)
-                if spec_of(nid, base) is None and base not in upstream[nid]["inputs"]:
-                    raise ValueError(f"Graph Grid: field '{f['alias']}': {title(nid)} has no input '{base}'")
-                if _is_link(current):
-                    raise ValueError(f"Graph Grid: field '{f['alias']}': {title(nid)}.{base} is wired to another node; "
-                                     "vary that node instead")
-                if path:
-                    try:
-                        _walk(current, path)
-                    except (KeyError, IndexError, TypeError, ValueError):
-                        raise ValueError(f"Graph Grid: field '{f['alias']}': {title(nid)}.{base} has no "
-                                         f"'{'.'.join(path)}' in the queued prompt") from None
-                targets[f["alias"]] = (nid, name)
+                # A field on a subgraph node lists, in "targets", the inner inputs its widget feeds.
+                if "targets" in f and not f["targets"]:
+                    raise ValueError(f"Graph Grid: field '{f['alias']}': subgraph #{f['node']} no longer passes "
+                                     f"'{f['input']}' to any widget; open Edit grid and pick the field again")
+                targets[f["alias"]] = []
+                for t in f.get("targets") or [f]:
+                    nid = resolve(t["node"])
+                    if nid is None:
+                        raise ValueError(f"Graph Grid: field '{f['alias']}' targets node #{t['node']}, which is not "
+                                         "upstream of the image in the queued prompt (deleted, bypassed, muted or "
+                                         "disconnected? If it is in a subgraph, open Edit grid and save again)")
+                    name = str(t["input"])
+                    base, path = _split_path(name)
+                    current = upstream[nid]["inputs"].get(base)
+                    if spec_of(nid, base) is None and base not in upstream[nid]["inputs"]:
+                        raise ValueError(f"Graph Grid: field '{f['alias']}': {title(nid)} has no input '{base}'")
+                    if _is_link(current):
+                        raise ValueError(f"Graph Grid: field '{f['alias']}': {title(nid)}.{base} is wired to another "
+                                         "node; vary that node instead")
+                    if path:
+                        try:
+                            _walk(current, path)
+                        except (KeyError, IndexError, TypeError, ValueError):
+                            raise ValueError(f"Graph Grid: field '{f['alias']}': {title(nid)}.{base} has no "
+                                             f"'{'.'.join(path)}' in the queued prompt") from None
+                    targets[f["alias"]].append((nid, name))
             cells = []
             for i, entry in enumerate(entries):
                 values = {k: v for k, v in (entry.get("values") or {}).items() if v not in (None, "") and k in targets}
-                assigns = [(*targets[alias], "" if value == '""' else value, alias) for alias, value in
-                           ((f["alias"], values[f["alias"]]) for f in fields if f["alias"] in values)]
+                assigns = [(nid, name, "" if value == '""' else value, alias) for alias, value in
+                           ((f["alias"], values[f["alias"]]) for f in fields if f["alias"] in values)
+                           for nid, name in targets[alias]]
                 label = render_label(entry.get("label") or section.get("label"), values, fields, i + 1)
                 cells.append((label, assigns))
             return cells
