@@ -108,6 +108,17 @@ Each axis has a label template, and each entry can override it.
 - Grids over about 100 megapixels, or animated grids over 4 GB in memory, are refused; lower `cell_scale` or use fewer cells or frames.
 - An axis holds at most 256 entries, and Fill adds at most 1000 values at a time.
 
+## Development
+
+`core.py` holds the grid format, label grammar and planning without any ComfyUI imports; `__init__.py` holds the nodes. In `web/`, `lib/compat.js` is the only file that reads LiteGraph or frontend internals.
+
+```
+node --test tests/
+python -m unittest discover -s tests
+```
+
+`tests/label_cases.json` is checked by both: the editor's label preview and the backend must agree on every case.
+
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE).
