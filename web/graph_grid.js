@@ -435,11 +435,7 @@ function openEditor(plot, configWidget, onSave) {
     };
     const save = () => {
         if (loadError && !confirm("The stored grid config could not be read. Replace it with this grid?")) return;
-        for (const f of [...cfg.x.fields, ...cfg.y.fields]) {
-            const n = nodeByPath(graph, f.node);
-            if (n && isSubgraph(n)) f.targets = widgetTargets(n, f.input, String(f.node));
-            else delete f.targets;
-        }
+        for (const f of [...cfg.x.fields, ...cfg.y.fields]) delete f.targets;
         configWidget.value = JSON.stringify(cfg);
         configWidget.callback?.(configWidget.value);
         onSave(cfg);
@@ -893,8 +889,42 @@ for (const ev of ["execution_error", "execution_interrupted"]) {
     });
 }
 
+// A subgraph node's widget is not in the queued prompt, so each field on one is given the inner
+// inputs it feeds as "targets". Doing it here, not when the grid is saved, keeps them current
+// when a subgraph is rewired after the grid was made.
+function addSubgraphTargets(output) {
+    for (const [id, pn] of Object.entries(output ?? {})) {
+        if (pn?.class_type !== "GraphGrid" || typeof pn.inputs?.config !== "string") continue;
+        const plot = nodeByPath(app.graph, id);
+        if (!plot) continue;
+        const graph = plot.graph ?? app.graph;
+        let cfg;
+        try { cfg = JSON.parse(pn.inputs.config); } catch { continue; }
+        for (const sec of [cfg?.x, cfg?.y]) {
+            for (const f of Array.isArray(sec?.fields) ? sec.fields : []) {
+                const n = f && nodeByPath(graph, f.node);
+                if (n && isSubgraph(n)) f.targets = widgetTargets(n, f.input, String(f.node));
+                else if (f) delete f.targets;
+            }
+        }
+        pn.inputs.config = JSON.stringify(cfg);
+    }
+}
+
 app.registerExtension({
     name: "graphgrid.editor",
+    setup() {
+        const graphToPrompt = app.graphToPrompt;
+        app.graphToPrompt = async function (...args) {
+            const result = await graphToPrompt.apply(this, args);
+            try {
+                addSubgraphTargets(result?.output);
+            } catch (e) {
+                console.warn("Graph Grid: could not resolve subgraph fields", e);
+            }
+            return result;
+        };
+    },
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData.name !== "GraphGrid") return;
         const onNodeCreated = nodeType.prototype.onNodeCreated;

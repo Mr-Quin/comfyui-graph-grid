@@ -366,14 +366,14 @@ class GraphGrid:
                 # A field on a subgraph node lists, in "targets", the inner inputs its widget feeds.
                 if "targets" in f and not f["targets"]:
                     raise ValueError(f"Graph Grid: field '{f['alias']}': subgraph #{f['node']} no longer passes "
-                                     f"'{f['input']}' to any widget; open Edit grid and pick the field again")
+                                     f"'{f['input']}' to any widget inside it; pick another field")
                 targets[f["alias"]] = []
                 for t in f.get("targets") or [f]:
                     nid = resolve(t["node"])
                     if nid is None:
                         raise ValueError(f"Graph Grid: field '{f['alias']}' targets node #{t['node']}, which is not "
                                          "upstream of the image in the queued prompt (deleted, bypassed, muted or "
-                                         "disconnected? If it is in a subgraph, open Edit grid and save again)")
+                                         "disconnected?)")
                     name = str(t["input"])
                     base, path = _split_path(name)
                     current = upstream[nid]["inputs"].get(base)

@@ -72,7 +72,7 @@ Any widget on any node works, including custom nodes. Some widgets hold an objec
 
 ### Subgraphs
 
-A subgraph node is listed with the widgets it shows on the canvas, and the nodes inside it are listed under its title (`Loader / Load Diffusion Model`). Saving the grid records which inner inputs each subgraph widget feeds, so after rewiring a subgraph's inputs, open **Edit grid…** and save again.
+A subgraph node is listed with the widgets it shows on the canvas, and the nodes inside it are listed under its title (`Loader / Load Diffusion Model`). A subgraph widget's value goes to every inner input it feeds, worked out again each time you queue, so rewiring the subgraph needs no change to the grid.
 
 ### Labels
 
