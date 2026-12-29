@@ -113,7 +113,7 @@ Each axis has a label template, and each entry can override it.
 `core.py` holds the grid format, label grammar and planning without any ComfyUI imports; `__init__.py` holds the nodes. In `web/`, `lib/compat.js` is the only file that reads LiteGraph or frontend internals.
 
 ```
-node --test tests/
+node --test tests/*.test.mjs
 python -m unittest discover -s tests
 ```
 
